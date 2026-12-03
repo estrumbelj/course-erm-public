@@ -1,3 +1,7 @@
+library(DHARMa)
+library(ggplot2)
+library(lme4)
+
 plot_shrinkage <- function(df, df_full, m_mixed) {
   # 1. Sample statistics (from df) and ground truth (from df_full)
   raw_means  <- tapply(df$Distance, df$Competition, mean, na.rm = TRUE)
@@ -86,10 +90,6 @@ plot_shrinkage <- function(df, df_full, m_mixed) {
   
   plot(p)
 }
-
-library(DHARMa)
-library(ggplot2)
-library(lme4)
 
 
 # NOTE: We will assume that this is a representative sample of shots for each
@@ -182,7 +182,7 @@ plot_shrinkage(df, df_full, m_mixed)
 
 # On the full dataset, we can also observe shrinkage, but it is very small, 
 # because we already have a very large sample size for every competition.
-# A mixed model (partial pooling) is a compromise between no pooling
+# A mixed model (partial pooling) is a compromise between complete pooling
 # (treating all competitions as the same => lower uncertainty, but obscuring differences)
 # and no pooling (fixed effect for competition => modeling differences, 
 # but not sharing information and resulting in higher uncertainty). That is,
@@ -237,3 +237,4 @@ abline(h = 4 / nrow(df), col = "red", lty = 2)
 
 # We can also test within-group uniformity AND between-group homogeneity of variance:
 testCategorical(sim_res, catPred = df$Competition)
+
