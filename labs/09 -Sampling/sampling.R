@@ -1,7 +1,5 @@
 # ==============================================================================
-# Lecture 10 Lab: Sampling, Design Effects, Non-Response, Raking, and MRP
-# 20 Faculties x 3 Levels x 2 Sexes = 120 Joint Cells (N = 20,000, n = 200)
-# Dependencies: base R + lme4 (from Lecture 08)
+# Sampling, Design Effects, Non-Response, Raking, and MRP
 # ==============================================================================
 library(lme4)
 set.seed(1)
@@ -11,7 +9,6 @@ source("util.R")
 # ------------------------------------------------------------------------------
 # Generate the dataset (our made up full study population)
 # ------------------------------------------------------------------------------
-
 # We'll be working on a toy study population of students from many different programs,
 # 3 levels (undergrad., Master's, PhD), and male/female. We know the population shares
 # of each combination. We are interested in student satisfaction score.
@@ -49,14 +46,22 @@ draw_srs <- function(pop, n = 200) {
 }
 
 # 2B. Proportional Stratified Sampling (by 20 faculties)
+# NOTE: Proportional is not the only way to do stratified sampling. Instead,
+# we could take 10 students from each faculty. Or use optimal assingment,
+# which requires us to know not only the share of each faculty, but also
+# the standard deviation (uncertainty) of satisfaction in that faculty.
 draw_strat_prop <- function(pop, n = 200) {
 
+  # initial guess
   n_h <- floor(n * W_faculty)
   rem <- n - sum(n_h)
+  
+  # distribute remainder to get to 200
   if (rem > 0) {
     idx <- order(n * W_faculty - n_h, decreasing = TRUE)[seq_len(rem)]
     n_h[idx] <- n_h[idx] + 1
   }
+  
   parts <- lapply(names(n_h), function(f) {
     idx <- which(pop$faculty == f)
     pop[sample(idx, n_h[f], replace = FALSE), ]
@@ -68,7 +73,7 @@ draw_strat_prop <- function(pop, n = 200) {
 # sampling, we need to weigh every faculty mean with the share of that faculty.
 est_strat <- function(samp, w_fac) {
   means_h <- tapply(samp$satisfaction, samp$faculty, mean)
-  sum(w_fac[names(means_h)] * means_h)
+  sum(w_fac[names(means_h)] * means_h) # sum of the terms "weight of faculty times satisfaction at that faculty"
 }
 
 # 2C. Two-Stage Cluster Sampling (sample 4 of 20 faculties, SRS 50 within each)
@@ -86,7 +91,7 @@ draw_cluster <- function(pop, n_clusters = 4, m_per_cluster = 50) {
 est_cluster <- function(samp, N_fac) {
   chosen <- as.character(unique(samp$faculty))
   cl_means <- tapply(samp$satisfaction, samp$faculty, mean)
-  sum(N_fac[chosen] * cl_means[chosen]) / sum(N_fac[chosen])
+  sum(N_fac[chosen] * cl_means[chosen]) / sum(N_fac[chosen]) # weigh by share of faculty among chosen faculties
 }
 
 # ------------------------------------------------------------------------------
@@ -123,18 +128,11 @@ R <- 500
 mc_srs   <- replicate(R, mean(draw_srs(pop, 200)$satisfaction))
 mc_strat <- replicate(R, est_strat(draw_strat_prop(pop, 200), W_faculty))
 mc_clust <- replicate(R, est_cluster(draw_cluster(pop, 4, 50), N_fac))
-
-cat("--- Monte Carlo Results (R = 500 draws, n = 200) ---\n")
-cat(sprintf("SRS        | Mean: %.2f | Empirical SE: %.2f | DEFF: 1.00\n",
-            mean(mc_srs), sd(mc_srs)))
-cat(sprintf("Stratified | Mean: %.2f | Empirical SE: %.2f | DEFF: %.2f (< 1: precision gain)\n",
-            mean(mc_strat), sd(mc_strat), var(mc_strat) / var(mc_srs)))
-cat(sprintf("Cluster    | Mean: %.2f | Empirical SE: %.2f | DEFF: %.2f (> 1: ICC penalty)\n\n",
-            mean(mc_clust), sd(mc_clust), var(mc_clust) / var(mc_srs)))
+#mc_clust <- replicate(R, est_cluster(draw_cluster(pop, 10, 20), N_fac))
 
 # Plot sampling distributions side-by-side
 op <- par(mfrow = c(3, 1), mar = c(4, 4, 2.5, 1))
-xlims <- range(c(mc_srs, mc_strat, mc_clust))
+xlims <- c(50, 100)
 hist(mc_strat, breaks = 30, xlim = xlims, col = "lightblue", border = "white",
      main = "Proportional Stratified across 20 Faculties (n = 200): Tightest",
      xlab = "Estimated Mean")
@@ -157,14 +155,13 @@ par(op)
 # Now we will simulate non-response:
 # Response probability depends strongly on faculty (correlated with fac_eff),
 # level, and a faculty*sex interaction (MAR given observed variables)
-# 90 students do not respong.
+# 91 students do not respong.
 # NOTE: Raking will fail if a marginal is empty in the sample. For example,
 # if we have 0 observations from a faculty. We can address this by combining
 # faculties.
-set.seed(6)
 
+set.seed(2)
 logit_resp <- 0.2 +
-  0.14 * (fac_eff[as.character(pop$faculty)] - mean(fac_eff)) +
   ifelse(pop$level == "PhD", -0.5, ifelse(pop$level == "Masters", 0.3, 0.0)) +
   ifelse(p_female_fac[as.character(pop$faculty)] < 0.35 & pop$sex == "Female", -0.8, 0.0)
 
@@ -174,8 +171,14 @@ srs_invited <- draw_srs(pop, 200)
 responded   <- rbinom(nrow(srs_invited), size = 1, prob = srs_invited$p_resp) == 1
 samp        <- srs_invited[responded, ]
 
+# 109 respondents out of 200
 print(head(samp))
+print(nrow(samp))
 
+# basic insighty
+print(data.frame(Pop = W_faculty, Sample = as.numeric(prop.table(table(samp$faculty)))))
+print(data.frame(Pop = W_level, Sample = as.numeric(prop.table(table(samp$leve)))))
+print(data.frame(Pop = W_sex, Sample = as.numeric(prop.table(table(samp$sex)))))
 
 # Because missingness is not MCAR, the sample average is now biased!
 cat(sprintf("=== PART 3: NON-RESPONSE ON SRS (200 invited -> %d responded) ===\n",
@@ -185,6 +188,10 @@ cat(sprintf("True Population Mean:          %.2f\n", mu_true))
 cat(sprintf("Naive Unweighted Mean:         %.2f  (Bias = %+.2f)\n",
             est_naive, est_naive - mu_true))
 
+# WHY THE BIAS?
+print(tapply(pop$satisfaction, pop$faculty, mean))
+print(tapply(pop$satisfaction, pop$level, mean))
+print(tapply(pop$satisfaction, pop$sex, mean))
 
 # --- 3A. Exact Cell Post-Stratification (all 120 faculty x level x sex cells) ---
 cell_counts <- table(factor(samp$cell_id, levels = pop_grid$cell_id))

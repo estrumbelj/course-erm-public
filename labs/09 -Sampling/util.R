@@ -80,7 +80,7 @@ generate_dataset <- function() {
   
   # Target variable: Teaching Satisfaction (0-100 scale)
   # Between-faculty differences (SD ~ 7) + level/sex + subtle faculty*sex interaction
-  fac_eff <- setNames(round(rnorm(20, mean = 68, sd = 7.5), 1), faculties)
+  fac_eff <- setNames(round(rnorm(20, mean = 68, sd = 20), 1), faculties)
   lvl_eff <- c(Undergrad = 0, Masters = 4, PhD = 9)
   sex_eff <- c(Female = -2, Male = 0)
   # Interaction: women in male-heavy STEM faculties report slightly higher satisfaction
