@@ -39,13 +39,13 @@ cat(sprintf("=== GROUND TRUTH POPULATION MEAN: %.2f (SD = %.2f) ===\n\n",
 # PART 1: Probability Sampling Schemes (n = 200 out of N = 20,000)
 # ------------------------------------------------------------------------------
 
-# 2A. Simple Random Sampling (SRS)
+# 1A. Simple Random Sampling (SRS)
 # Draw n students without replacement, with each student having the sample probability of being selected
 draw_srs <- function(pop, n = 200) {
   pop[sample.int(nrow(pop), n, replace = FALSE), ]
 }
 
-# 2B. Proportional Stratified Sampling (by 20 faculties)
+# 1B. Proportional Stratified Sampling (by 20 faculties)
 # NOTE: Proportional is not the only way to do stratified sampling. Instead,
 # we could take 10 students from each faculty. Or use optimal assingment,
 # which requires us to know not only the share of each faculty, but also
@@ -76,7 +76,7 @@ est_strat <- function(samp, w_fac) {
   sum(w_fac[names(means_h)] * means_h) # sum of the terms "weight of faculty times satisfaction at that faculty"
 }
 
-# 2C. Two-Stage Cluster Sampling (sample 4 of 20 faculties, SRS 50 within each)
+# 1C. Two-Stage Cluster Sampling (sample 4 of 20 faculties, SRS 50 within each)
 draw_cluster <- function(pop, n_clusters = 4, m_per_cluster = 50) {
   chosen <- sample(levels(pop$faculty), n_clusters, replace = FALSE)
   parts <- lapply(chosen, function(f) {
@@ -175,7 +175,7 @@ samp        <- srs_invited[responded, ]
 print(head(samp))
 print(nrow(samp))
 
-# basic insighty
+# basic insights
 print(data.frame(Pop = W_faculty, Sample = as.numeric(prop.table(table(samp$faculty)))))
 print(data.frame(Pop = W_level, Sample = as.numeric(prop.table(table(samp$leve)))))
 print(data.frame(Pop = W_sex, Sample = as.numeric(prop.table(table(samp$sex)))))
@@ -193,7 +193,7 @@ print(tapply(pop$satisfaction, pop$faculty, mean))
 print(tapply(pop$satisfaction, pop$level, mean))
 print(tapply(pop$satisfaction, pop$sex, mean))
 
-# --- 3A. Exact Cell Post-Stratification (all 120 faculty x level x sex cells) ---
+# --- 4A. Exact Cell Post-Stratification (all 120 faculty x level x sex cells) ---
 cell_counts <- table(factor(samp$cell_id, levels = pop_grid$cell_id))
 cell_means  <- tapply(samp$satisfaction,
                       factor(samp$cell_id, levels = pop_grid$cell_id),
@@ -217,7 +217,7 @@ cat(sprintf("Coarse PS (20 faculties; %d empty): %.2f  (Bias = %+.2f)\n",
             sum(fac_counts == 0), est_ps_fac, est_ps_fac - mu_true))
 
 
-# --- 3B. Raking (IPF) Assuming ONLY Marginal Shares Are Known ---
+# --- 4B. Raking (IPF) Assuming ONLY Marginal Shares Are Known ---
 rake_weights <- function(df, targets, max_iter = 10, tol = 1e-8) {
   
   # we will be reweighing each observation
@@ -261,7 +261,7 @@ n_eff_rake <- (sum(w_rake)^2) / sum(w_rake^2)
 cat(sprintf("Raked Mean (margins only):     %.2f  (Bias = %+.2f)\n",
             est_rake, est_rake - mu_true))
 
-# --- 3C. MRP (Multilevel Regression + Poststratification) ---
+# --- 4C. MRP (Multilevel Regression + Poststratification) ---
 # Main idea of MRP:
 # - Fit multilevel regression model that predicts satisfaction from
 # covariates.
@@ -291,7 +291,7 @@ pop_grid_fac <- transform(
   sex     = factor(sex,     levels = sexes)
 )
 pop_grid_fac$pred_mrp <- predict(mrp_fit, newdata = pop_grid_fac, allow.new.levels = TRUE)
-est_mrp <- sum(pop_grid_fac$W_c * pop_grid_fac$pred_mrp)
+est_mrp_lmer <- sum(pop_grid_fac$W_c * pop_grid_fac$pred_mrp)
 
 cat(sprintf("MRP Mean (lmer + W_c):         %.2f  (Bias = %+.2f)\n\n",
             est_mrp, est_mrp - mu_true))
@@ -302,7 +302,7 @@ cat(sprintf("MRP Mean (lmer + W_c):         %.2f  (Bias = %+.2f)\n\n",
 # MRP relies on correctly specifying the outcome model, which is difficult with only 
 # 100 respondents and 120 joint cells.
 
-# --- 3C. MRP (Random Forest Regression + Poststratification) ---
+# --- 4C. MRP (Random Forest Regression + Poststratification) ---
 # Random forests do better than MRP.
 # NOTE: We left out the part where we should justify our choice of RF by 
 # comparing it with the multilevel model.
@@ -328,7 +328,7 @@ pop_grid_fac$pred_mrp <- predict(
   newdata = pop_grid_fac
 )
 
-est_mrp <- sum(pop_grid_fac$W_c * pop_grid_fac$pred_mrp)
+est_mrp_rf <- sum(pop_grid_fac$W_c * pop_grid_fac$pred_mrp)
 
 cat(sprintf("MRP Mean (Random Forest + W_c): %.2f  (Bias = %+.2f)\n\n",
             est_mrp, est_mrp - mu_true))
@@ -338,3 +338,55 @@ cat(sprintf("MRP Mean (Random Forest + W_c): %.2f  (Bias = %+.2f)\n\n",
 # quantifying uncertainty in that estimate, those two steps should be done
 # on each bootstrap replication. That is, as with dealing with missing values,
 # these steps must be done within the bootstrap loop.
+
+# ==============================================================================
+# SUMMARY SCOREBOARD (Comparing All Estimators against Ground Truth)
+# ==============================================================================
+# Make sure to store est_mrp_lmer before overwriting est_mrp with Random Forest!
+
+scoreboard <- data.frame(
+  Method = c(
+    "Naive Unweighted Mean",
+    "Exact PS (120 cells)",
+    "Coarse PS (20 faculties)",
+    "Raking (IPF)",
+    "MRP (lmer)",
+    "MRP (Random Forest)"
+  ),
+  Information_Used = c(
+    "None (samp only)",
+    "Full 120-cell weights W_c",
+    "Marginal W_faculty only",
+    "All 3 margins (W_faculty, W_level, W_sex)",
+    "Full W_c + partial pooling",
+    "Full W_c + tree ensemble"
+  ),
+  Estimate = round(c(
+    est_naive,
+    est_ps_120,
+    est_ps_fac,
+    est_rake,
+    est_mrp_lmer,
+    est_mrp_rf
+  ), 2),
+  Bias = sprintf("%+.2f", c(
+    est_naive    - mu_true,
+    est_ps_120   - mu_true,
+    est_ps_fac   - mu_true,
+    est_rake     - mu_true,
+    est_mrp_lmer - mu_true,
+    est_mrp_rf   - mu_true
+  )),
+  Key_Takeaway = c(
+    "Biased because non-response is MAR, not MCAR.",
+    "52 empty cells force us to drop data, worsening bias.",
+    "Avoids empty cells (0 empty), but ignores level & sex.",
+    "Matches all 3 margins simultaneously without empty joint cells.",
+    "Borrows strength across small faculties to fill all 120 cells.",
+    "Captures interactions, though small-n trees lack smooth shrinkage."
+  ),
+  stringsAsFactors = FALSE
+)
+
+cat(sprintf("\n=== LAB 09 SUMMARY SCOREBOARD (Ground Truth = %.2f) ===\n", mu_true))
+print(scoreboard, row.names = FALSE, right = FALSE)
