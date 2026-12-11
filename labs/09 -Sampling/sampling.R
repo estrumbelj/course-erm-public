@@ -130,6 +130,7 @@ mc_strat <- replicate(R, est_strat(draw_strat_prop(pop, 200), W_faculty))
 mc_clust <- replicate(R, est_cluster(draw_cluster(pop, 4, 50), N_fac))
 #mc_clust <- replicate(R, est_cluster(draw_cluster(pop, 10, 20), N_fac))
 
+
 # Plot sampling distributions side-by-side
 op <- par(mfrow = c(3, 1), mar = c(4, 4, 2.5, 1))
 xlims <- c(50, 100)
@@ -148,6 +149,7 @@ hist(mc_clust, breaks = 30, xlim = xlims, col = "mistyrose", border = "white",
      xlab = "Estimated Mean")
 abline(v = mu_true, col = "red", lwd = 2)
 par(op)
+
 
 # ------------------------------------------------------------------------------
 # PART 4: MAR Non-Response on SRS + Exact PS, Raking, and MRP
@@ -177,11 +179,11 @@ print(nrow(samp))
 
 # basic insights
 print(data.frame(Pop = W_faculty, Sample = as.numeric(prop.table(table(samp$faculty)))))
-print(data.frame(Pop = W_level, Sample = as.numeric(prop.table(table(samp$leve)))))
+print(data.frame(Pop = W_level, Sample = as.numeric(prop.table(table(samp$level)))))
 print(data.frame(Pop = W_sex, Sample = as.numeric(prop.table(table(samp$sex)))))
 
 # Because missingness is not MCAR, the sample average is now biased!
-cat(sprintf("=== PART 3: NON-RESPONSE ON SRS (200 invited -> %d responded) ===\n",
+cat(sprintf("=== PART 4: NON-RESPONSE ON SRS (200 invited -> %d responded) ===\n",
             nrow(samp)))
 est_naive <- mean(samp$satisfaction)
 cat(sprintf("True Population Mean:          %.2f\n", mu_true))
@@ -294,7 +296,7 @@ pop_grid_fac$pred_mrp <- predict(mrp_fit, newdata = pop_grid_fac, allow.new.leve
 est_mrp_lmer <- sum(pop_grid_fac$W_c * pop_grid_fac$pred_mrp)
 
 cat(sprintf("MRP Mean (lmer + W_c):         %.2f  (Bias = %+.2f)\n\n",
-            est_mrp, est_mrp - mu_true))
+            est_mrp_lmer, est_mrp_lmer - mu_true))
 
 # NOTE: Raking performs better than MRP here because non-response is strongly associated 
 # with observed population characteristics (faculty, level, and sex), and raking directly 
@@ -331,7 +333,7 @@ pop_grid_fac$pred_mrp <- predict(
 est_mrp_rf <- sum(pop_grid_fac$W_c * pop_grid_fac$pred_mrp)
 
 cat(sprintf("MRP Mean (Random Forest + W_c): %.2f  (Bias = %+.2f)\n\n",
-            est_mrp, est_mrp - mu_true))
+            est_mrp_rf, est_mrp_rf - mu_true))
 
 
 # NOTE: Raking and MRP are steps that help us get to a better estimate. When
@@ -342,7 +344,6 @@ cat(sprintf("MRP Mean (Random Forest + W_c): %.2f  (Bias = %+.2f)\n\n",
 # ==============================================================================
 # SUMMARY SCOREBOARD (Comparing All Estimators against Ground Truth)
 # ==============================================================================
-# Make sure to store est_mrp_lmer before overwriting est_mrp with Random Forest!
 
 scoreboard <- data.frame(
   Method = c(
@@ -390,3 +391,4 @@ scoreboard <- data.frame(
 
 cat(sprintf("\n=== LAB 09 SUMMARY SCOREBOARD (Ground Truth = %.2f) ===\n", mu_true))
 print(scoreboard, row.names = FALSE, right = FALSE)
+
