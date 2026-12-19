@@ -10,7 +10,7 @@ source("util.R")
 
 # Toy dataset
 set.seed(1)
-n <- 10000
+n <- 100
 p_true <- 0.62  # Slightly biased coin so we have an interesting deviation
 flips <- rbinom(n, size = 1, prob = p_true)
 x <- sum(flips) # Observed number of Heads
