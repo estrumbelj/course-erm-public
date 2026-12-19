@@ -29,12 +29,12 @@ Regardless of which coding you select, the model's fitted values ($\hat{y}_i$), 
 
 #### Nonlinear Functional Relationships
 
-The word "linear" in linear regression requires only that the model is linear in the parameters $\beta$), not in the variables $X$. The design matrix $X$ can contain arbitrary transformations, while keeping the model linear.
+The word "linear" in linear regression requires only that the model is linear in the parameters $\beta$, not in the variables $X$. The design matrix $X$ can contain arbitrary transformations, while keeping the model linear.
 
 The simplest way to introduce curvature is by including powers of a continuous feature (polynomial regression):
 
 \[
-Y_i = \beta_0 + \beta_1 X_i + \beta_2 X_i^2 + \dots + \beta_d X_i^d + \varepsilon_i
+$Y_i = \beta_0 + \beta_1 X_i + \beta_2 X_i^2 + \dots + \beta_d X_i^d + \varepsilon_i$
 \]
 
 Raw powers are strongly correlated, so individual coefficients may become unstable. In R, `poly(X, degree = d)` (with default `raw = FALSE`) constructs orthogonal polynomials. This eliminates collinearity, while producing the exact same fitted values and predictions.
@@ -53,23 +53,23 @@ The three interaction archetypes are:
 
 * **Categorical $\times$ Continuous (Varying Slopes):** Relaxes the "parallel lines" constraint, allowing distinct slopes for each group:
   \[
-  Y_i = \beta_0 + \beta_1 X_i + \beta_2 I_i + \beta_3 (X_i \cdot I_i) + \varepsilon_i
+  $Y_i = \beta_0 + \beta_1 X_i + \beta_2 I_i + \beta_3 (X_i \cdot I_i) + \varepsilon_i$
   \]
   
   For the reference group, the slope is $\beta_1$, while $\beta_3$ measures the difference in slopes between groups.
 
 * **Continuous $\times$ Continuous (Dynamic Marginal Effects):**  
   \[
-  Y_i = \beta_0 + \beta_1 X_1 + \beta_2 X_2 + \beta_3 (X_1 X_2) + \varepsilon_i
+  $Y_i = \beta_0 + \beta_1 X_1 + \beta_2 X_2 + \beta_3 (X_1 X_2) + \varepsilon_i$
   \]
   The marginal effect of $X_1$ is no longer a single number, but a dynamic linear function of $X_2$. Captures synergy ($\beta_3 > 0$, mutual reinforcement) or antagonism ($\beta_3 < 0$, diminishing returns).
 
 Note that in any model containing an interaction term:
 \[
-\frac{\partial \mathbb{E}[Y]}{\partial X_1} = \beta_1 + \beta_3 X_2
+$\frac{\partial \mathbb{E}[Y]}{\partial X_1} = \beta_1 + \beta_3 X_2$
 \]
 
-The coefficient $\beta_1$ is **not** the average effect of $X_1$. It is the effect of $X_1$ when $X_2 = 0$. If $X_2 = 0$ is unphysical or outside the data range, the $\beta_1$ and $\beta_2$ become meaningless and potentially unstablew. To address this, continuous variables should be centered ($X' = X - \bar{X}$). When $X'_2 = 0$, $\beta_1$ cleanly represents the effect of $X_1$ for an average unit.
+The coefficient $\beta_1$ is **not** the average effect of $X_1$. It is the effect of $X_1$ when $X_2 = 0$. If $X_2 = 0$ is unphysical or outside the data range, the $\beta_1$ and $\beta_2$ become meaningless and potentially unstable. To address this, continuous variables should be centered ($X' = X - \bar{X}$). When $X'_2 = 0$, $\beta_1$ cleanly represents the effect of $X_1$ for an average unit.
 
 Note that in R, `X1 * X2` automatically expands to both main effects and the interaction product:
 ```r
@@ -86,7 +86,7 @@ How do we decide if adding parameters genuinely improves our model? The gold sta
 Let $p(y_{\text{new}})$ be the true, unknown data-generating process. If we fit a model on our training sample, obtaining parameter estimates $\hat{\boldsymbol{\theta}}$, the ideal goal of model evaluation is the **Expected Log Predictive Density (ELPD)**:
 
 \[
-\text{ELPD} = \mathbb{E}_{y_{\text{new}}}\left[ \ln p(y_{\text{new}} \mid \hat{\boldsymbol{\theta}}) \right] = \int p(y_{\text{new}}) \ln p(y_{\text{new}} \mid \hat{\boldsymbol{\theta}}) \, dy_{\text{new}}
+$\text{ELPD} = \mathbb{E}_{y_{\text{new}}}\left[ \ln p(y_{\text{new}} \mid \hat{\boldsymbol{\theta}}) \right] = \int p(y_{\text{new}}) \ln p(y_{\text{new}} \mid \hat{\boldsymbol{\theta}}) \, dy_{\text{new}}$
 \]
 
 This is mathematically well founded: maximizing ELPD is strictly equivalent to minimizing the Kullback–Leibler Divergence between our model and true physical reality!
@@ -98,13 +98,13 @@ This is mathematically well founded: maximizing ELPD is strictly equivalent to m
 In practice, we do not have access to future observations $y_{\text{new}}$. The naive temptation is to simply evaluate the log-likelihood on the sample we already collected:
 
 \[
-\ell_{\text{in-sample}} = \sum_{i=1}^n \ln p(y_i \mid \hat{\boldsymbol{\theta}})
+$\ell_{\text{in-sample}} = \sum_{i=1}^n \ln p(y_i \mid \hat{\boldsymbol{\theta}})$
 \]
 
 Because we fit parameter values $\hat{\boldsymbol{\theta}}$ that minimize error on these exact $n$ points (overfitting), in-sample evaluation is systematically biased upward (optimistic):
 
 \[
-\mathbb{E}[\ell_{\text{in-sample}}] > n \cdot \text{ELPD}
+$\mathbb{E}[\ell_{\text{in-sample}}] > n \cdot \text{ELPD}$
 \]
 
 To estimate true out-of-sample performance, statistical science developed two distinct methodological families: **Analytical Approximations** and **Held-out Data Approaches**.
@@ -117,7 +117,7 @@ Instead of splitting data, this family fits the model to the full dataset and re
 
 **Akaike Information Criterion (AIC):**
   \[
-  \text{AIC} = -2\ell(\hat{\boldsymbol{\theta}}) + 2k,
+  $\text{AIC} = -2\ell(\hat{\boldsymbol{\theta}}) + 2k,$
   \]
 
 where $k$ is the number of model parameters. Smaller AIC indicates lower expected out-of-sample information loss. AIC is simply an asymptotic approximation to the total out-of-sample ELPD multiplied by -2.
@@ -145,7 +145,7 @@ Model 0 and Model 1 are evaluated on the exact same data points. Their predictio
 Instead of subtracting two aggregate totals, we compute the pointwise difference in out-of-sample log-predictive density for each individual observation $i$:
 
 \[
-d_i = \ln p\left( y_i \mid \mathbf{x}_i, \; \hat{\boldsymbol{\theta}}_{1, (-i)} \right) - \ln p\left( y_i \mid \mathbf{x}_i, \; \hat{\boldsymbol{\theta}}_{0, (-i)} \right)
+$d_i = \ln p\left( y_i \mid \mathbf{x}_i, \; \hat{\boldsymbol{\theta}}_{1, (-i)} \right) - \ln p\left( y_i \mid \mathbf{x}_i, \; \hat{\boldsymbol{\theta}}_{0, (-i)} \right)$
 \]
 
 We now have a single sample of $n$ independent predictive differences: $(d_1, d_2, \dots, d_n)$. From here we can proceed with any procedure for estimating the mean of a continuous random variable.
